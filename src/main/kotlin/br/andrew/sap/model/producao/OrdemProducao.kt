@@ -66,6 +66,16 @@ data class ProdutoDaOrdem(
     val PesoSaco: Double? = null,
     val UnidadeVenda: String? = null,
     val Formula: Int? = null,
+    // So na ordem de PDC: produtos ensacados (PAC ativos) cuja estrutura usa este PDC. O operador
+    // escolhe um na tela e ele vai no bloco de ensaque do PDF.
+    val Ensaques: List<ItemEnsaque> = emptyList(),
+)
+
+@JsonNaming(PropertyNamingStrategies.UpperCamelCaseStrategy::class)
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class ItemEnsaque(
+    val ItemCode: String? = null,
+    val ItemName: String? = null,
 )
 
 // Mantem os nomes do Service Layer (AbsoluteEntry...) no JSON da API; sem isso sai absoluteEntry e o front nao acha.

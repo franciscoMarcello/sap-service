@@ -10,6 +10,9 @@ import br.andrew.sap.model.producao.OrdemProducao
 import br.andrew.sap.model.producao.OrdemProducaoInvalidaException
 import br.andrew.sap.model.producao.OrdemProducaoDetalhe
 import br.andrew.sap.model.producao.ProdutoDaOrdem
+import br.andrew.sap.model.producao.ItemEnsaque
+import br.andrew.sap.infrastructure.odata.Parameter
+import br.andrew.sap.services.abstracts.SqlQueriesService
 import br.andrew.sap.model.producao.StatusOrdemProducao
 import br.andrew.sap.services.logistica.ProductionOrdersService
 import br.andrew.sap.services.stock.ItemsService
@@ -39,6 +42,7 @@ class OrdemProducaoController(
     val service: ProductionOrdersService,
     val itemsService: ItemsService,
     val productTreesService: ProductTreesService,
+    val sqlQueriesService: SqlQueriesService,
 ) {
 
     private val logger = LoggerFactory.getLogger(OrdemProducaoController::class.java)
@@ -151,8 +155,15 @@ class OrdemProducaoController(
             PesoSaco = (item["SalesUnitWeight"] as? Number)?.toDouble()?.takeIf { it > 0 },
             UnidadeVenda = item["SalesUnit"]?.toString(),
             Formula = (formula as? Number)?.toInt(),
+            Ensaques = if (itemCode.startsWith("PDC")) ensaques(itemCode) else emptyList(),
         )
     }
+
+    private fun ensaques(itemCode: String): List<ItemEnsaque> = runCatching {
+        sqlQueriesService.execute("ordem-producao-ensaques.sql", Parameter("item", itemCode))
+            ?.tryGetValues<ItemEnsaque>().orEmpty()
+    }.onFailure { logger.warn("PACs do {} indisponiveis para o ensaque", itemCode, it) }
+        .getOrDefault(emptyList())
 
     private fun nomesDosItens(codigos: List<String>): Map<String, String?> {
         return itemsService.get(Filter(Predicate("ItemCode", codigos, Condicao.IN)), Pageable.ofSize(codigos.size))

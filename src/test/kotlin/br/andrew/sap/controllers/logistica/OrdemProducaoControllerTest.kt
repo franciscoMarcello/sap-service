@@ -30,7 +30,8 @@ class OrdemProducaoControllerTest {
     private val service = mock<ProductionOrdersService>()
     private val itemsService = mock<ItemsService>()
     private val productTreesService = mock<ProductTreesService>()
-    private val controller = OrdemProducaoController(service, itemsService, productTreesService)
+    private val sqlQueriesService = mock<br.andrew.sap.services.abstracts.SqlQueriesService>()
+    private val controller = OrdemProducaoController(service, itemsService, productTreesService, sqlQueriesService)
 
     @Test
     fun `sem status nao filtra`() {
@@ -114,6 +115,28 @@ class OrdemProducaoControllerTest {
         controller.detalhe(11)
 
         verify(itemsService, never()).get(any<Filter>(), any<Pageable>())
+    }
+
+    @Test
+    fun `ordem de PDC traz os PACs que usam o PDC para o ensaque`() {
+        whenever(itemsService.getById("PDC0000021")).thenReturn(OData(linkedMapOf("ItemCode" to "PDC0000021")))
+        whenever(sqlQueriesService.execute(any<String>(), any<br.andrew.sap.infrastructure.odata.Parameter>())).thenReturn(OData(linkedMapOf(
+            "value" to listOf(mapOf("ItemCode" to "PAC0000087", "ItemName" to "OX SEMICONFINAMENTO 16% 40 KG")))))
+
+        val produto = controller.produto("PDC0000021")!!
+
+        assertEquals(listOf("PAC0000087"), produto.Ensaques.map { it.ItemCode })
+    }
+
+    @Test
+    fun `ordem de PAC nao procura ensaque e falha da view nao derruba o detalhe`() {
+        whenever(itemsService.getById("PAC0000167")).thenReturn(OData(linkedMapOf("ItemCode" to "PAC0000167")))
+        assertEquals(emptyList<Any>(), controller.produto("PAC0000167")!!.Ensaques)
+        verify(sqlQueriesService, never()).execute(any<String>(), any<br.andrew.sap.infrastructure.odata.Parameter>())
+
+        whenever(itemsService.getById("PDC0000021")).thenReturn(OData(linkedMapOf("ItemCode" to "PDC0000021")))
+        whenever(sqlQueriesService.execute(any<String>(), any<br.andrew.sap.infrastructure.odata.Parameter>())).thenThrow(RuntimeException("SL fora"))
+        assertEquals(emptyList<Any>(), controller.produto("PDC0000021")!!.Ensaques)
     }
 
     @Test
